@@ -14,6 +14,9 @@ os.environ["MIRI_DATABASE_URL"] = f"sqlite:///{_TMP}/test.db"
 os.environ.pop("MIRI_ADMIN_KEY", None)          # 관리자 API는 테스트에서 따로 켠다
 os.environ["MIRI_FRONTEND_DIST"] = f"{_TMP}/no-dist"
 os.environ.pop("KAKAO_REST_API_KEY", None)
+for _k in ("ANTHROPIC_API_KEY", "MIRI_ANTHROPIC_API_KEY", "MIRI_AI_MODEL", "MIRI_AI_DAILY_LIMIT", "MIRI_AI_PER_CLIENT_DAILY",
+           "MIRI_AI_PER_MINUTE", "MIRI_AI_CONCURRENCY", "MIRI_TRUSTED_PROXIES"):
+    os.environ.pop(_k, None)                    # AI는 테스트에서 가짜 클라이언트로만 켠다
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pytest  # noqa: E402

@@ -6,6 +6,8 @@ import snapshot from "./snapshot.json";
 import { areaCard, candidates, compareAreas, EngineError, searchLocal, State } from "./engine";
 import * as S from "./service";
 
+const AI_DEMO_MSG = "AI 해설(Claude)은 서버 버전에서만 쓸 수 있어요";
+
 const KEY = "miri.demo.db.v3";            // 저장 구조가 바뀌면 올린다(옛 데이터는 무시) — v3: 체크리스트 항목 id·완료 표시
 
 /** 로그인이 있던 0.1 데모가 남긴 저장소: 서버와 같게 다룬다 — 계정은 버리고, 계정으로 저장했던 목록은 보이지 않으며
@@ -68,7 +70,7 @@ export async function createDemoApi(): Promise<Api> {
   }
   return {
     mode: "demo",
-    meta: () => wrap(() => { const m = { ...st.snap.meta }; delete (m as any).area_order; return m; }),
+    meta: () => wrap(() => { const m = { ...st.snap.meta, ai_enabled: false }; delete (m as any).area_order; return m; }),
     industries: () => wrap(() => st.snap.industries),
     searchPlaces: (q) => wrap(() => {
       if (!q.trim()) throw new EngineError(422, "EMPTY_QUERY", "검색어를 입력해 주세요");
@@ -145,5 +147,8 @@ export async function createDemoApi(): Promise<Api> {
       sr.memo = memo;
       return { saved_report_id: sr.saved_report_id, memo: sr.memo };
     }, true),
+    // AI 해설(Claude)은 서버에 API 키가 있어야 한다 — 서버 없는 데모에서는 쓸 수 없다
+    aiAdvice: () => wrap(() => { throw new EngineError(503, "AI_DEMO", AI_DEMO_MSG); }),
+    aiAsk: () => wrap(() => { throw new EngineError(503, "AI_DEMO", AI_DEMO_MSG); }),
   };
 }

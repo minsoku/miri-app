@@ -6,6 +6,7 @@ from ..db import get_db
 from ..schemas import MetaOut
 from ..services.catalog import quarter_label, DISPLAY_GROUPS
 from ..services.engine import get_state
+from ..settings import settings
 
 router = APIRouter(tags=["메타"])
 
@@ -24,7 +25,7 @@ def meta(db: Session = Depends(get_db)):
             "model_version": st.model_version, "trained_at": st.trained_at,
             "analysis_level": "trade_area" if "trade_area" in levels else "district",
             "grade_cuts": [p.cut_normal, p.cut_high, p.cut_critical], "grade_rate_bounds": st.grade_rate_bounds(),
-            "goals": GOAL_WEIGHTS, "notices": st.notices}
+            "goals": GOAL_WEIGHTS, "notices": st.notices, "ai_enabled": settings.ai_enabled}
 
 
 @router.get("/industries", summary="업종 목록 + 관심 업종 칩(SB-04)", tags=["업종"])

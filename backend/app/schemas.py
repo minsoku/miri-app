@@ -30,6 +30,7 @@ class MetaOut(BaseModel):
     grade_rate_bounds: dict[str, float] = Field(description="등급 경계의 예상 연간 폐업률")
     goals: dict[str, dict[str, float]]
     notices: list[str]
+    ai_enabled: bool = Field(False, description="AI 해설(Claude)을 쓸 수 있는지 — 서버에 Claude API 키(MIRI_ANTHROPIC_API_KEY 또는 ANTHROPIC_API_KEY)가 있을 때만 true")
 
 
 # ── 상권 ─────────────────────────────────────────────────────────────────
@@ -469,3 +470,60 @@ class SavedItemOut(BaseModel):
 class SavedListOut(BaseModel):
     count: int
     items: list[SavedItemOut]
+
+
+class AiAdviceOut(BaseModel):
+    """리포트의 계산 결과를 Claude가 쉬운 말로 풀어 쓴 해설(숫자는 계산 결과에서 옮긴 것)."""
+    model_config = ConfigDict(protected_namespaces=())
+    report_id: str
+    model: str = Field(description="해설을 쓴 모델")
+    created_at: datetime
+    cached: bool = Field(description="이미 만든 해설을 다시 보낸 것인지")
+    headline: str = Field(description="결론 한 문장")
+    reasons: list[str] = Field(description="그렇게 보는 근거(리포트 숫자 인용)")
+    actions: list[str] = Field(description="지금 할 일")
+    questions: list[str] = Field(description="계약·창업 전에 확인할 질문")
+    caution: str = Field(description="이 해설의 한계")
+    unverified_removed: int = Field(0, description="리포트에 없는 숫자가 들어 있어 뺀 항목 수(결론·한계 문장은 바꿔 넣음)")
+
+
+def _ai_text(v):
+    """AI 질문·앞의 문답: 앞뒤 공백을 지우고, 줄바꿈·탭 말고는 제어 문자를 받지 않는다."""
+    if not isinstance(v, str):
+        return v
+    if any(ord(c) < 32 and c not in "\n\t" for c in v) or "\x7f" in v:
+        raise ValueError("질문에 쓸 수 없는 문자가 들어 있어요")
+    return v.strip()
+
+
+class AiTurn(BaseModel):
+    """앞의 문답 하나(화면이 기억했다가 이어지는 질문에 함께 보낸다). token은 답과 함께 받은 turn_token —
+    서버가 만든 답인지 확인하고, 맞지 않는 문답은 쓰지 않는다."""
+    question: str = Field(min_length=2, max_length=300)
+    answer: str = Field(min_length=1, max_length=4000)
+    token: str = Field(min_length=1, max_length=64)
+
+    @field_validator("question", "answer", mode="before")
+    @classmethod
+    def _clean(cls, v):
+        return _ai_text(v)
+
+
+class AiAskIn(BaseModel):
+    question: str = Field(min_length=2, max_length=300, description="이 리포트에 대한 질문")
+    history: list[AiTurn] = Field(default_factory=list, max_length=3,
+                                  description="이어지는 질문이면 앞의 문답(오래된 것부터, 최대 3개, 받은 turn_token과 함께)")
+
+    @field_validator("question", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        return _ai_text(v)                                   # 공백만 보낸 질문은 '너무 짧아요'
+
+
+class AiAnswerOut(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+    answer: str
+    model: str
+    unverified_removed: int = Field(0, description="리포트·질문에 없는 숫자가 들어 있어 뺀 문장 수")
+    turn_token: str = Field(description="이어지는 질문에 이 문답을 history로 보낼 때 함께 보내는 값")
+    history_used: int = Field(0, description="보낸 앞의 문답 중 확인돼 실제로 쓴 개수(나머지는 버림)")

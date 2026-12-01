@@ -157,9 +157,9 @@ CREATE TABLE area_category_features (
 	FOREIGN KEY(model_version) REFERENCES scoring_model_versions (model_version)
 );
 
-CREATE INDEX ix_area_category_features_area_id ON area_category_features (area_id);
-
 CREATE INDEX ix_acf_q_model ON area_category_features (base_quarter, model_version);
+
+CREATE INDEX ix_area_category_features_area_id ON area_category_features (area_id);
 
 CREATE INDEX ix_area_category_features_category_id ON area_category_features (category_id);
 
@@ -252,9 +252,9 @@ CREATE TABLE sales_metrics (
 	FOREIGN KEY(category_id) REFERENCES business_categories (category_id)
 );
 
-CREATE INDEX ix_sales_metrics_area_id ON sales_metrics (area_id);
-
 CREATE INDEX ix_sales_metrics_category_id ON sales_metrics (category_id);
+
+CREATE INDEX ix_sales_metrics_area_id ON sales_metrics (area_id);
 
 CREATE TABLE startup_closure_history (
 	history_id BIGINT NOT NULL AUTO_INCREMENT, 
@@ -271,9 +271,9 @@ CREATE TABLE startup_closure_history (
 	FOREIGN KEY(category_id) REFERENCES business_categories (category_id)
 );
 
-CREATE INDEX ix_startup_closure_history_category_id ON startup_closure_history (category_id);
-
 CREATE INDEX ix_startup_closure_history_area_id ON startup_closure_history (area_id);
+
+CREATE INDEX ix_startup_closure_history_category_id ON startup_closure_history (category_id);
 
 CREATE TABLE store_statistics (
 	store_stat_id BIGINT NOT NULL AUTO_INCREMENT, 
@@ -463,6 +463,19 @@ CREATE TABLE action_items (
 
 CREATE INDEX ix_action_items_report_id ON action_items (report_id);
 
+CREATE TABLE ai_advices (
+	advice_id BIGINT NOT NULL AUTO_INCREMENT, 
+	report_id BIGINT NOT NULL, 
+	model VARCHAR(50) NOT NULL, 
+	content_json TEXT NOT NULL, 
+	input_tokens INTEGER, 
+	output_tokens INTEGER, 
+	created_at DATETIME NOT NULL, 
+	PRIMARY KEY (advice_id), 
+	UNIQUE (report_id), 
+	FOREIGN KEY(report_id) REFERENCES action_reports (report_id) ON DELETE CASCADE
+);
+
 CREATE TABLE saved_reports (
 	saved_report_id BIGINT NOT NULL AUTO_INCREMENT, 
 	device_key_hash VARCHAR(64), 
@@ -476,6 +489,6 @@ CREATE TABLE saved_reports (
 	FOREIGN KEY(report_id) REFERENCES action_reports (report_id) ON DELETE CASCADE
 );
 
-CREATE INDEX ix_saved_reports_user_id ON saved_reports (user_id);
-
 CREATE INDEX ix_saved_reports_device_key_hash ON saved_reports (device_key_hash);
+
+CREATE INDEX ix_saved_reports_user_id ON saved_reports (user_id);

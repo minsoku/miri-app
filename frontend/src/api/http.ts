@@ -50,5 +50,7 @@ export function createHttpApi(): Api {
     deleteAllSaved: () => req("POST", "/me/reports/clear", undefined, true),
     updateMemo: (id, rid, memo) => req("PATCH", `/me/reports/${id}`, { report_id: rid, memo }, true),
     setItemDone: (rid, aid, done) => req("PATCH", `/reports/${rid}/items/${aid}`, { done }),
+    aiAdvice: (rid) => req("POST", `/reports/${encodeURIComponent(rid)}/ai/advice`),
+    aiAsk: (rid, question, history = []) => req("POST", `/reports/${encodeURIComponent(rid)}/ai/ask`, { question, history }),
   };
 }

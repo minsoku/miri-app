@@ -16,7 +16,8 @@ FIELD_LABELS = {
     "memo": "메모", "place_name": "장소 이름", "candidate_area_codes": "후보 상권",
     "interests": "관심 업종", "excluded_industries": "제외 업종", "licenses": "보유 자격", "categories": "업종 대분류",
     "user_type": "사용자 유형", "monthly_rent": "월 임대료", "other_variable_rate": "배달·기타 수수료", "limit": "개수",
-    "analysis_id": "분석", "industry_codes": "업종", "cogs_rates": "분야별 원가율",
+    "analysis_id": "분석", "industry_codes": "업종", "cogs_rates": "분야별 원가율", "question": "질문",
+    "history": "앞의 문답", "answer": "앞의 답", "token": "앞의 문답 확인값",
 }
 
 

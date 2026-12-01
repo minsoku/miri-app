@@ -3,7 +3,7 @@
  "info": {
   "title": "MIRI API",
   "description": "데이터 기반 상권 분석·업종 추천 서비스 MIRI의 REST API. 로그인 없이 누구나 쓰고, 저장 리포트는 브라우저마다 따로 보관한다(X-Device-Key 헤더). 금액 단위는 원(KRW).",
-  "version": "0.2.0"
+  "version": "0.3.0"
  },
  "paths": {
   "/api/v1/health": {
@@ -766,6 +766,104 @@
     }
    }
   },
+  "/api/v1/reports/{report_id}/ai/advice": {
+   "post": {
+    "tags": [
+     "리포트 (SB-08·09)"
+    ],
+    "summary": "AI 해설 (Claude) — 리포트마다 한 번 만들어 재사용",
+    "operationId": "ai_advice_api_v1_reports__report_id__ai_advice_post",
+    "parameters": [
+     {
+      "name": "report_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 36,
+       "title": "Report Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AiAdviceOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/reports/{report_id}/ai/ask": {
+   "post": {
+    "tags": [
+     "리포트 (SB-08·09)"
+    ],
+    "summary": "AI에게 질문 (Claude) — 이 리포트 범위에서 답변",
+    "operationId": "ai_ask_api_v1_reports__report_id__ai_ask_post",
+    "parameters": [
+     {
+      "name": "report_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 36,
+       "title": "Report Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AiAskIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AiAnswerOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/me/reports": {
    "post": {
     "tags": [
@@ -1253,6 +1351,174 @@
      "priority"
     ],
     "title": "ActionOut"
+   },
+   "AiAdviceOut": {
+    "properties": {
+     "report_id": {
+      "type": "string",
+      "title": "Report Id"
+     },
+     "model": {
+      "type": "string",
+      "title": "Model",
+      "description": "해설을 쓴 모델"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "cached": {
+      "type": "boolean",
+      "title": "Cached",
+      "description": "이미 만든 해설을 다시 보낸 것인지"
+     },
+     "headline": {
+      "type": "string",
+      "title": "Headline",
+      "description": "결론 한 문장"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reasons",
+      "description": "그렇게 보는 근거(리포트 숫자 인용)"
+     },
+     "actions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Actions",
+      "description": "지금 할 일"
+     },
+     "questions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Questions",
+      "description": "계약·창업 전에 확인할 질문"
+     },
+     "caution": {
+      "type": "string",
+      "title": "Caution",
+      "description": "이 해설의 한계"
+     },
+     "unverified_removed": {
+      "type": "integer",
+      "title": "Unverified Removed",
+      "description": "리포트에 없는 숫자가 들어 있어 뺀 항목 수(결론·한계 문장은 바꿔 넣음)",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "required": [
+     "report_id",
+     "model",
+     "created_at",
+     "cached",
+     "headline",
+     "reasons",
+     "actions",
+     "questions",
+     "caution"
+    ],
+    "title": "AiAdviceOut",
+    "description": "리포트의 계산 결과를 Claude가 쉬운 말로 풀어 쓴 해설(숫자는 계산 결과에서 옮긴 것)."
+   },
+   "AiAnswerOut": {
+    "properties": {
+     "answer": {
+      "type": "string",
+      "title": "Answer"
+     },
+     "model": {
+      "type": "string",
+      "title": "Model"
+     },
+     "unverified_removed": {
+      "type": "integer",
+      "title": "Unverified Removed",
+      "description": "리포트·질문에 없는 숫자가 들어 있어 뺀 문장 수",
+      "default": 0
+     },
+     "turn_token": {
+      "type": "string",
+      "title": "Turn Token",
+      "description": "이어지는 질문에 이 문답을 history로 보낼 때 함께 보내는 값"
+     },
+     "history_used": {
+      "type": "integer",
+      "title": "History Used",
+      "description": "보낸 앞의 문답 중 확인돼 실제로 쓴 개수(나머지는 버림)",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "required": [
+     "answer",
+     "model",
+     "turn_token"
+    ],
+    "title": "AiAnswerOut"
+   },
+   "AiAskIn": {
+    "properties": {
+     "question": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 2,
+      "title": "Question",
+      "description": "이 리포트에 대한 질문"
+     },
+     "history": {
+      "items": {
+       "$ref": "#/components/schemas/AiTurn"
+      },
+      "type": "array",
+      "maxItems": 3,
+      "title": "History",
+      "description": "이어지는 질문이면 앞의 문답(오래된 것부터, 최대 3개, 받은 turn_token과 함께)"
+     }
+    },
+    "type": "object",
+    "required": [
+     "question"
+    ],
+    "title": "AiAskIn"
+   },
+   "AiTurn": {
+    "properties": {
+     "question": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 2,
+      "title": "Question"
+     },
+     "answer": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Answer"
+     },
+     "token": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Token"
+     }
+    },
+    "type": "object",
+    "required": [
+     "question",
+     "answer",
+     "token"
+    ],
+    "title": "AiTurn",
+    "description": "앞의 문답 하나(화면이 기억했다가 이어지는 질문에 함께 보낸다). token은 답과 함께 받은 turn_token —\n서버가 만든 답인지 확인하고, 맞지 않는 문답은 쓰지 않는다."
    },
    "AlternativeOut": {
     "properties": {
@@ -2981,6 +3247,12 @@
       },
       "type": "array",
       "title": "Notices"
+     },
+     "ai_enabled": {
+      "type": "boolean",
+      "title": "Ai Enabled",
+      "description": "AI 해설(Claude)을 쓸 수 있는지 — 서버에 Claude API 키(MIRI_ANTHROPIC_API_KEY 또는 ANTHROPIC_API_KEY)가 있을 때만 true",
+      "default": false
      }
     },
     "type": "object",

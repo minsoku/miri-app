@@ -7,6 +7,7 @@ export interface Meta {
   data_quarter: number; data_quarter_label: string; model_version: string; trained_at: string;
   analysis_level: "district" | "trade_area"; grade_cuts: number[]; grade_rate_bounds: Record<string, number>;
   goals: Record<string, { D: number; S: number; F: number }>; notices: string[];
+  ai_enabled?: boolean;                               // 서버에 Claude API 키가 있으면 true(데모는 늘 false)
 }
 
 export interface Place {
@@ -148,6 +149,15 @@ export interface SavedItem {
   item_type?: string | null; rank?: number | null; eligible?: boolean | null; caution?: boolean;
 }
 
+// AI 해설(Claude, 0.3). 숫자는 리포트에 있는 값만 쓰고, 없는 숫자가 든 항목·문장은 서버가 빼고 개수를 알려 준다.
+export interface AiAdvice {
+  report_id: string; model: string; created_at: string; cached: boolean;
+  headline: string; reasons: string[]; actions: string[]; questions: string[]; caution: string;
+  unverified_removed?: number;
+}
+export interface AiAnswer { answer: string; model: string; unverified_removed?: number; turn_token: string; history_used?: number }
+export interface AiTurn { question: string; answer: string; token: string }
+
 export interface ApiErrorBody { code: string; message: string; fields?: { field: string; message: string }[] }
 export class ApiError extends Error {
   status: number; code: string; fields: { field: string; message: string }[];
@@ -181,4 +191,6 @@ export interface Api {
   deleteAllSaved(): Promise<{ deleted: number }>;      // 이 브라우저의 저장 목록 모두 지우기(공용 컴퓨터 정리)
   updateMemo(saved_report_id: number, report_id: string, memo: string | null): Promise<{ saved_report_id: number; memo: string | null }>;
   setItemDone(report_id: string, action_id: number, done: boolean): Promise<{ action_id: number; done: boolean }>;
+  aiAdvice(report_id: string): Promise<AiAdvice>;      // 리포트마다 한 번 만들어 서버에 저장(다시 부르면 저장된 것)
+  aiAsk(report_id: string, question: string, history?: AiTurn[]): Promise<AiAnswer>;
 }

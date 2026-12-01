@@ -4,6 +4,8 @@
 
 **0.2 (2026-09-25) — 로그인 없음.** 회원가입·로그인을 없애 누구나 SB-01 시작 화면에서 바로 분석·저장까지 쓴다. 저장 리포트(SB-09)는 계정 대신 **브라우저마다** 따로 보관한다(브라우저가 만든 저장 키를 `X-Device-Key` 헤더로 보내고 서버는 해시만 저장). 여럿이 함께 쓰는 컴퓨터는 SB-09의 '이 브라우저의 저장 목록 모두 지우기'로 정리한다(로그아웃 대신). 0.1로 만든 DB는 서버 시작 시 자동 변환되고, 0.1의 회원 계정·회원 분석은 주인이 더는 로그인할 수 없어 열리지 않는다(지우려면 §5 `purge_accounts.py`).
 
+**0.3 (2026-12-01) — AI 해설(Claude).** 액션 리포트(SB-08)에 'AI 해설 보기'와 'AI에게 질문'을 붙였다. 숫자(적합도·폐업 위험·손익분기)는 지금처럼 분석 엔진이 계산하고, Claude(`claude-opus-5-5`)는 그 결과를 결론·근거·지금 할 일·계약 전에 물어볼 것으로 쉬운 말로 풀어 준다(구조화된 출력). 프롬프트에는 계산 결과만 넣고 사용자가 쓴 장소 이름·메모는 넣지 않는다. 서버는 답에 든 숫자를 리포트 숫자(질문이면 사용자가 쓴 숫자도)와 단위까지 맞춰 대조해(금액은 '2천5백만원'·'1억 2,000만원'도 원 단위로, 기간은 개월로 바꿔 비교) 없는 숫자가 든 항목·문장은 빼고 몇 개 뺐는지 화면에 알린다(`ai_guard.py`). 질문은 앞의 문답 3개까지 함께 보내 이어서 물을 수 있다(서버가 서명한 문답만 이어받음). 해설은 리포트마다 한 번 만들어 DB(`ai_advices`)에 저장해 다시 쓰고, 새 호출은 서버 하루 300회·접속자별 하루 30회·1분 5회·동시 4개로 묶는다. 서버에 Claude API 키(`MIRI_ANTHROPIC_API_KEY`)가 없으면 AI만 꺼지고 나머지는 그대로다(서버 없는 데모에도 AI는 없음).
+
 | 구성 | 기술 | 위치 |
 |---|---|---|
 | 백엔드 API | Python · FastAPI · SQLAlchemy 2 (SQLite 기본, PostgreSQL/MySQL 전환 가능) | `backend/` |
@@ -79,7 +81,7 @@ backend/
       geo.py           경계 폴리곤 계산(포함·거리·단순화)
     seed/              자치구 경계, 지명 사전, 정책 지원 시드
   miri_engine/         계산 로직 v2 (명세서 그대로)
-  scripts/             init_data · export_docs · export_demo_snapshot · parity_cases · purge_accounts(0.1 계정 정리, 선택)
+  scripts/             init_data · export_docs · export_demo_snapshot · parity_cases · purge_accounts(0.1 계정 정리, 선택) · ai_smoke(키 넣은 뒤 실제 Claude 호출 점검)
   tests/               엔진 31 + API 39 + 문구 34 + 마이그레이션 6(PostgreSQL 2건은 MIRI_TEST_PG_URL이 있을 때만) + 검수 회귀(5·7~21·23차) 154 = 264개
 frontend/
   src/screens/         SB-01~09 화면
@@ -98,7 +100,7 @@ render.yaml            Render Blueprint(무료 플랜 웹 서비스) (§8)
 저장소 루트에서 차례로 실행한다.
 
 ```bash
-(cd backend && python -m pytest)                                  # 262 passed, 2 skipped(PostgreSQL 없을 때) — 실데이터 적재·학습 포함 약 3~4분
+(cd backend && python -m pytest)                                  # 292 passed, 2 skipped(PostgreSQL 없을 때) — 실데이터 적재·학습 포함 약 3~4분
 # 서버를 켠 상태에서: 전체 흐름 + 화면 캡처 (pip install playwright && playwright install chromium)
 python e2e/flow.py http://127.0.0.1:8000/ e2e/shots
 python e2e/flow.py "file://$PWD/docs/demo/miri-demo.html" e2e/shots_demo   # 서버 없는 데모도 같은 흐름
@@ -142,6 +144,10 @@ curl -X POST -H "X-Admin-Key: $MIRI_ADMIN_KEY" "http://localhost:8000/api/v1/adm
 | `MIRI_CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | 쉼표 구분 |
 | `MIRI_FRONTEND_DIST` | `frontend/dist` | 백엔드가 함께 제공할 프론트 빌드 폴더 |
 | `KAKAO_REST_API_KEY` | (없음) | 넣으면 장소 검색에 카카오 로컬 API 결과 추가 |
+| `MIRI_ANTHROPIC_API_KEY` | (없음 → AI 해설 꺼짐) | Claude API 키(없으면 `ANTHROPIC_API_KEY`도 읽음). 넣은 뒤 서버를 켜고 `python scripts/ai_smoke.py [주소]`로 실제 호출 확인(호출 3번 과금) |
+| `MIRI_AI_MODEL` | `claude-opus-5-5` | AI 해설에 쓸 모델 |
+| `MIRI_AI_DAILY_LIMIT` · `MIRI_AI_PER_CLIENT_DAILY` · `MIRI_AI_PER_MINUTE` · `MIRI_AI_CONCURRENCY` | 300 · 30 · 5 · 4 | 새 Claude 호출 상한(서버 하루 · 접속자별 하루 · 접속자별 1분 · 동시). 저장된 해설을 다시 보는 것은 세지 않음. 워커마다 따로 센다 |
+| `MIRI_TRUSTED_PROXIES` | 0 | 앞단 프록시 수(Render는 1). 0이면 접속자를 직접 연결 주소로 구분하고 `X-Forwarded-For`는 무시 |
 
 ## 7. 알고 있는 한계와 다음 단계
 
