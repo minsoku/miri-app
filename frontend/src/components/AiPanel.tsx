@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { AiAdvice } from "../api";
+import { useEffect, useRef, useState } from "react";
+import type { AiAdvice, Report } from "../api";
 import { useApp } from "../state/app";
 import { Spinner, useMounted } from "./ui";
 
@@ -7,18 +7,32 @@ import { Spinner, useMounted } from "./ui";
 const HISTORY_TURNS = 3;
 const HISTORY_ANSWER_MAX = 4000;
 
+/** 이 리포트에서 자주 물을 만한 질문(누르면 AI가 답한다). 리포트 결과에 맞는 것만 고른다 */
+export function suggestedQuestions(rep: Report): string[] {
+  const be = rep.breakeven, short = be?.achievability_ratio != null && be.achievability_ratio < 1;
+  const grade = rep.risk?.risk_grade;
+  return [
+    "이런 결론이 나온 이유를 쉽게 설명해 주세요",
+    ...(rep.risk ? [grade === "고위험" || grade === "높음" ? "폐업 위험이 높게 나온 이유는 뭔가요?" : "폐업 위험은 어느 정도인가요?"] : []),
+    ...(be ? [short ? "임대료를 얼마나 낮추면 손익분기를 넘을까요?" : "지금 조건이면 한 달에 얼마나 남나요?"] : []),
+    ...(be && (be.owner_salary || 0) > 0 && short ? ["목표 월수입을 낮추면 어떻게 달라지나요?"] : []),
+    ...(rep.checklist.length ? ["체크리스트에서 가장 먼저 할 일은 뭔가요?"] : []),
+    ...(rep.policies.length ? ["신청해 볼 만한 지원사업은 어떤 건가요?"] : []),
+    "계약하기 전에 꼭 확인할 것은 뭔가요?",
+  ];
+}
+
 /** SB-08 'AI 해설(Claude)': 리포트의 계산 결과를 Claude가 쉬운 말로 풀고, 리포트에 대한 질문에 답한다.
  *  숫자는 분석 엔진이 계산한 값을 옮겨 쓴 것이라 위 카드·체크리스트가 기준이다. 서버에 Claude API 키가 있을 때만 켜진다.
  *  서버는 리포트에 없는 숫자가 든 항목·문장을 빼고 보내며, 뺀 개수를 함께 알려 준다.
  *  리포트가 바뀌면 부모가 key로 새로 그린다(이전 리포트의 해설·질문이 남지 않게). */
-export default function AiPanel({ reportId }: { reportId: string }) {
+export default function AiPanel({ reportId, questions }: { reportId: string; questions: string[] }) {
   const { api, meta } = useApp();
   const mounted = useMounted();
   const [advice, setAdvice] = useState<AiAdvice | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [q, setQ] = useState("");
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<string | null>(null);   // 지금 답을 기다리는 질문
   const [askErr, setAskErr] = useState<string | null>(null);
   // token: 이어지는 질문에 함께 보낼 확인값(서버가 확인하지 못한 문답은 ""로 두고 다시 보내지 않는다), lost: 앞의 문답을 못 씀
   const [qa, setQa] = useState<{ q: string; a: string; removed: number; token: string; lost: boolean }[]>([]);
@@ -42,11 +56,10 @@ export default function AiPanel({ reportId }: { reportId: string }) {
     } catch (e: any) { if (mounted.current) setErr(e.message); } finally { if (mounted.current) setLoading(false); }
   }
 
-  async function ask(e: FormEvent) {
-    e.preventDefault();
-    const question = q.trim();
-    if (asking || question.length < 2) return;
-    setAsking(true); setAskErr(null);
+  /** 추천 질문을 누르면 묻는다(직접 쓰는 질문 칸은 없음) */
+  async function ask(question: string) {
+    if (asking) return;
+    setAsking(question); setAskErr(null);
     try {
       // 앞의 문답 최근 몇 개를 함께 보내 '그럼 인건비는요?' 같은 이어지는 질문도 알아듣게 한다
       // (서버는 받은 그대로의 문답만 확인해 쓰므로 자르지 않고, 너무 긴 답은 빼고 보낸다)
@@ -58,10 +71,10 @@ export default function AiPanel({ reportId }: { reportId: string }) {
       const lost = (r.history_used ?? history.length) < history.length;
       setQa((cur) => [...(lost ? cur.map((x) => ({ ...x, token: "" })) : cur),
         { q: question, a: r.answer, removed: r.unverified_removed || 0, token: r.turn_token, lost }]);
-      setQ((cur) => (cur.trim() === question ? "" : cur));          // 기다리는 동안 새로 쓴 질문은 지우지 않는다
-    } catch (e: any) { if (mounted.current) setAskErr(e.message); } finally { if (mounted.current) setAsking(false); }
+    } catch (e: any) { if (mounted.current) setAskErr(e.message); } finally { if (mounted.current) setAsking(null); }
   }
 
+  const left = questions.filter((x) => !qa.some((y) => y.q === x));   // 이미 물어본 질문은 버튼에서 뺀다
   return (
     <section aria-labelledby="ai-title">
       <h2 className="h2" id="ai-title">AI 해설 <span className="muted" style={{ fontWeight: 700 }}>· Claude</span></h2>
@@ -93,21 +106,6 @@ export default function AiPanel({ reportId }: { reportId: string }) {
         </div>
       )}
 
-      <form className="ai-ask" onSubmit={ask}>
-        <label className="small" htmlFor="ai-q" style={{ fontWeight: 700 }}>AI에게 이 리포트에 대해 물어보기</label>
-        <div className="row" style={{ marginTop: 6 }}>
-          <div className="field grow" style={{ height: 48 }}>
-            <input id="ai-q" value={q} maxLength={300} onChange={(e) => setQ(e.target.value)}
-              placeholder="예: 임대료를 얼마나 낮추면 손익분기를 넘을까요?" />
-          </div>
-          {/* 답변을 기다리는 동안에도 disabled로 바꾸지 않는다 — 포커스가 버튼에서 빠지지 않게(중복 제출은 ask()가 막음) */}
-          <button className="btn-small" type="submit" aria-disabled={asking || q.trim().length < 2}>
-            {asking ? "답변 중…" : "질문"}</button>
-        </div>
-        {askErr && <p className="small" role="alert" style={{ color: "var(--red)", margin: "8px 0 0" }}>{askErr}</p>}
-        {qa.some((x) => x.token) && <p className="muted small" style={{ margin: "8px 0 0" }}>
-          이어서 물으면 앞의 문답(최근 {HISTORY_TURNS}개)을 함께 보고 답해요.</p>}
-      </form>
       {/* 늘 있는 알림 영역이라 새 답변이 붙으면 스크린리더가 읽는다 */}
       <div role="log" aria-live="polite" aria-relevant="additions">
         {qa.map((x, i) => (
@@ -120,6 +118,19 @@ export default function AiPanel({ reportId }: { reportId: string }) {
               앞의 문답을 이어받지 못해 이 질문만 보고 답했어요.</p>}
           </div>
         ))}
+      </div>
+      <div className="ai-ask">
+        <h3 className="small" style={{ fontWeight: 800, margin: 0 }}>AI에게 물어볼 만한 질문</h3>
+        {left.length > 0 ? (
+          <div className="ai-chips">
+            {/* 답을 기다리는 동안에도 disabled로 바꾸지 않는다 — 포커스가 버튼에서 빠지지 않게(중복은 ask()가 막음) */}
+            {left.map((x) => (
+              <button key={x} type="button" className="ai-chip" aria-disabled={!!asking} onClick={() => ask(x)}>
+                {asking === x ? <><Spinner /> 답변 중…</> : x}</button>
+            ))}
+          </div>
+        ) : <p className="muted small" style={{ margin: "6px 0 0" }}>준비한 질문을 모두 물어봤어요.</p>}
+        {askErr && <p className="small" role="alert" style={{ color: "var(--red)", margin: "8px 0 0" }}>{askErr}</p>}
       </div>
     </section>
   );

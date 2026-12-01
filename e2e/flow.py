@@ -98,11 +98,11 @@ with sync_playwright() as p:
         page.get_by_text("이렇게 본 이유").wait_for(timeout=150_000)
         expect(page.locator(".ai-advice")).to_be_focused()
         shot(page, "sb08_ai")
-        for q in ("임대료를 얼마나 낮추면 손익분기를 넘을까요?", "그럼 인건비는요?"):     # 둘째는 이어지는 질문(앞의 문답을 함께 보냄)
-            page.get_by_label("AI에게 이 리포트에 대해 물어보기").fill(q)
-            page.get_by_role("button", name="질문", exact=True).click()
+        # 직접 쓰는 칸 없이 추천 질문을 누른다(둘째는 앞의 문답을 함께 보냄). 물어본 질문은 버튼에서 빠진다
+        for q in ("이런 결론이 나온 이유를 쉽게 설명해 주세요", "임대료를 얼마나 낮추면 손익분기를 넘을까요?"):
+            page.get_by_role("button", name=q).click()
             page.get_by_text(f"Q. {q}").wait_for(timeout=150_000)
-        page.get_by_text("이어서 물으면 앞의 문답").wait_for()
+            expect(page.get_by_role("button", name=q)).to_have_count(0)
         shot(page, "sb08_ai_qa")
     # 리포트의 손익분기 카드 → 반영했던 계산(수정값)이 그대로 열려야
     page.get_by_role("button", name=re.compile("(손익분기|필요) 월매출")).click()

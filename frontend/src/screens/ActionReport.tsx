@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import AiPanel from "../components/AiPanel";
+import AiPanel, { suggestedQuestions } from "../components/AiPanel";
 import { ErrorBox, IconCheck, Loading, Screen, useAsync } from "../components/ui";
 import { analysisCache } from "../lib/cache";
 import { canPersist } from "../lib/storage";
@@ -163,7 +163,7 @@ export default function ActionReport() {
         </p>
       )}
 
-      <AiPanel key={rep.id} reportId={rep.id} />
+      <AiPanel key={rep.id} reportId={rep.id} questions={suggestedQuestions(rep)} />
 
       <h2 className="h2">실행 체크리스트</h2>
       <div className="card">

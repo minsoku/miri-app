@@ -38,7 +38,7 @@
 ## SB-08 액션 리포트
 ![SB-08](screens/sb08.jpg)
 
-0.3: 리포트 아래 **AI 해설(Claude)** — 'AI 해설 보기'(결론·이렇게 본 이유·지금 할 일·계약 전에 물어볼 것)와 'AI에게 이 리포트에 대해 물어보기'(이어지는 질문 3개까지). 서버에 Claude API 키가 있을 때만 보인다(`components/AiPanel.tsx`, `services/ai_svc.py`·`ai_guard.py`).
+0.3: 리포트 아래 **AI 해설(Claude)** — 'AI 해설 보기'(결론·이렇게 본 이유·지금 할 일·계약 전에 물어볼 것)와 'AI에게 물어볼 만한 질문'(리포트 결과에 맞춘 추천 질문 버튼 — 누르면 답이 나오고, 물어본 질문은 버튼에서 빠짐. 앞의 문답 3개까지 이어받음). 서버에 Claude API 키가 있을 때만 보인다(`components/AiPanel.tsx`, `services/ai_svc.py`·`ai_guard.py`).
 
 ## SB-09 저장 리포트
 ![SB-09](screens/sb09.jpg)
