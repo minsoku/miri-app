@@ -168,6 +168,7 @@ curl -X POST -H "X-Admin-Key: $MIRI_ADMIN_KEY" "http://localhost:8000/api/v1/adm
 1. Render 대시보드 → **New → Blueprint** → 이 저장소 선택 → `render.yaml`을 읽어 `miri` 서비스가 잡힌다.
 2. 값을 묻는 `MIRI_ADMIN_KEY`·`KAKAO_REST_API_KEY`는 필요 없으면 비워 둔다. 관리자 키를 넣을 때는 §6 명령(`secrets.token_urlsafe(48)`)으로 만든 값을 쓴다 — 32자 미만이거나 공백·한글이 섞이면 서버가 뜨지 않아 배포가 실패한다. 비밀값은 저장소가 아니라 여기(나중에는 서비스의 Environment 화면)에만 넣는다.
 3. 배포가 끝나면 `https://<서비스 주소>.onrender.com/`에서 화면이 뜬다. 연결한 브랜치에 push할 때마다 다시 빌드·배포된다.
+4. (선택) AI 해설: 서비스의 Environment에 `MIRI_ANTHROPIC_API_KEY`(Claude API 키)를 넣으면 리포트에 AI 해설·질문이 켜진다. `MIRI_TRUSTED_PROXIES=1`은 `render.yaml`에 들어 있다(대시보드에서 만든 서비스라면 직접 추가). 무료 플랜은 재시작마다 디스크가 초기화되므로 저장해 둔 해설도 그때 사라지고 다시 만들 때 호출이 나간다. 확인: 로컬에서 `python backend/scripts/ai_smoke.py https://<서비스 주소>.onrender.com`(호출 3번 과금).
 
 로컬에서 같은 이미지 확인: `docker build -t miri . && docker run --rm -p 8000:8000 -e PORT=8000 miri` → `http://localhost:8000/`
 

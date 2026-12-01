@@ -2,7 +2,7 @@
 #   docker build -t miri .
 #   docker run --rm -p 8000:8000 -e PORT=8000 miri      → http://localhost:8000/
 # Render 무료 플랜은 디스크가 재시작마다 이미지 상태로 돌아가므로 DB(SQLite)는 빌드 때 init_data.py로 만들어 넣는다.
-# 비밀값(MIRI_ADMIN_KEY, KAKAO_REST_API_KEY)은 이미지에 넣지 않고 실행 환경변수로만 받는다.
+# 비밀값(MIRI_ADMIN_KEY, KAKAO_REST_API_KEY, MIRI_ANTHROPIC_API_KEY)은 이미지에 넣지 않고 실행 환경변수로만 받는다.
 
 # ---------- ① 프론트엔드 빌드 → /app/frontend/dist ----------
 FROM node:22-alpine AS frontend

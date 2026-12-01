@@ -15,3 +15,7 @@ services:
         sync: false
       - key: KAKAO_REST_API_KEY     # 카카오 로컬 API 키(선택) — 넣으면 장소 검색에 카카오 결과 추가
         sync: false
+      - key: MIRI_ANTHROPIC_API_KEY # Claude API 키(선택) — 넣으면 리포트의 AI 해설·질문이 켜짐(비우면 AI만 꺼짐)
+        sync: false
+      - key: MIRI_TRUSTED_PROXIES   # Render 앞단 프록시 1개 — AI 호출 상한을 접속자별로 세게(X-Forwarded-For)
+        value: "1"
