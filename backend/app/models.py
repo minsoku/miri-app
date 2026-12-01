@@ -383,6 +383,18 @@ class ActionReport(Base):
     items: Mapped[list["ActionItem"]] = relationship(cascade="all, delete-orphan", order_by="ActionItem.priority")
 
 
+class AiAdvice(Base):
+    """ai_advices (0.3): 액션 리포트의 AI 해설(Claude). 리포트마다 한 번 만들어 저장하고 다시 쓴다(호출 비용·응답 일관성)."""
+    __tablename__ = "ai_advices"
+    advice_id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
+    report_id: Mapped[int] = mapped_column(ForeignKey("action_reports.report_id", ondelete="CASCADE"), unique=True)
+    model: Mapped[str] = mapped_column(String(50))
+    content_json: Mapped[str] = mapped_column(Text)                 # 결론·근거·할 일·질문·한계(숫자 검사 후)
+    input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
 class ActionItem(Base):
     __tablename__ = "action_items"
     action_id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)

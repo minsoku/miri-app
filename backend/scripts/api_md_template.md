@@ -1,10 +1,11 @@
-# MIRI API 명세 (v0.2 · 계산 로직 v2.1 `risk-v2.1`)
+# MIRI API 명세 (v0.3 · 계산 로직 v2.1 `risk-v2.1`)
 
 - 기본 주소: `http://localhost:8000/api/v1` · 대화형 문서: `http://localhost:8000/docs` · 기계용: [`openapi.json`](openapi.json)
 - 형식: JSON(UTF-8). **금액은 모두 원(KRW) 정수**, 비율은 0~1 소수(예: 0.161 = 16.1%).
 - **로그인 없음**(0.2): 회원가입·로그인이 없고 누구나 분석·위험도·손익분기·리포트·저장을 쓴다.
 - 접근 규칙: 분석·리포트는 추측 불가 ID(UUID)를 아는 사람이면 누구나 연다(링크 공유). 이전 버전에서 회원이 만든 분석·리포트는 주인이 더는 로그인할 수 없어 404로 숨긴다.
 - 저장 리포트(🔑): 계정 대신 **브라우저 저장 키**로 구분한다. 화면이 리포트·저장 목록을 처음 부를 때 브라우저가 임의의 키(32바이트 → base64url 43자, 영문·숫자·`-`·`_` 32~128자 허용)를 만들어 localStorage에 두고 리포트·저장 목록 요청에 `X-Device-Key` 헤더로 보낸다. 서버는 키의 SHA-256만 저장한다. 키가 없으면 400 `DEVICE_KEY_REQUIRED`, 형식이 틀리면 400 `INVALID_DEVICE_KEY`. 다른 브라우저·기기에서는 목록이 보이지 않고, 브라우저 데이터를 지우면 목록도 사라진다(리포트 자체는 링크로 계속 열림).
+- **AI 해설(0.3, Claude)**: 서버에 Claude API 키(`MIRI_ANTHROPIC_API_KEY` 또는 `ANTHROPIC_API_KEY`)가 있을 때만 켜진다(`GET /meta`의 `ai_enabled`). 프롬프트에는 계산 결과만 넣고 사용자가 쓴 장소 이름·메모는 넣지 않는다. 서버는 답에 든 숫자를 리포트 숫자(질문이면 사용자가 쓴 질문 속 숫자도)와 대조해, 없는 숫자가 든 항목·문장은 빼고 그 수를 `unverified_removed`로 알려 준다. 해설은 리포트마다 한 번 만들어 저장해 다시 쓰고(`cached: true`), 새 호출은 서버 하루·접속자별 하루·1분·동시 상한으로 묶는다.
 - `GET /reports/{id}`·`POST /analyses/{id}/reports`에 `X-Device-Key`를 함께 보내면 `saved_report_id`에 이 브라우저의 저장 번호가 온다(저장하지 않았으면 `null`).
 
 ## 엔드포인트 한눈에
@@ -26,6 +27,8 @@
 | `GET /analyses/{id}/breakeven/{break_even_id}` | SB-07·08 | UC-04 | 저장된 손익분기 결과 다시 보기(리포트에 반영한 계산을 그대로 열 때) |
 | `POST /analyses/{id}/reports` | SB-08 | UC-05 | 액션 리포트 생성(한줄 결론·체크리스트·지원사업). 같은 분석·업종·손익분기 입력으로 이미 만든 리포트가 있으면 그것을 돌려준다(저장한 것 우선) |
 | `GET /reports/{report_id}` | SB-08 | UC-05 | 리포트 조회 |
+| `POST /reports/{report_id}/ai/advice` | SB-08 | UC-05 | AI 해설(Claude) — `headline`·`reasons`(2~4)·`actions`(3)·`questions`·`caution`·`cached`·`unverified_removed`. 리포트마다 한 번 만들어 재사용 |
+| `POST /reports/{report_id}/ai/ask` | SB-08 | UC-05 | AI에게 질문 `{"question": "2~300자", "history": [{"question", "answer", "token"}]}`(앞의 문답 최대 3개, `token`은 앞 답의 `turn_token`) → `answer`·`turn_token`·`history_used`·`unverified_removed`. 저장하지 않음 |
 | `PATCH /reports/{report_id}/items/{action_id}` | SB-08·09 | UC-05·06 | 체크리스트 항목 완료 표시 `{"done": true}` — 다시 열어도 유지(리포트 링크를 아는 사람 누구나) |
 | `POST /me/reports` 🔑 | SB-08·09 | UC-06 | 이 브라우저의 목록에 리포트 저장(메모 선택). 이미 저장했으면 메모만 바꾼다(SB-09 메모 쓰기·수정). 링크로 받은 리포트도 저장할 수 있다 |
 | `GET /me/reports` 🔑 | SB-09 | UC-06 | 이 브라우저가 저장한 리포트 |
@@ -55,6 +58,9 @@
 | `NO_AREA_DATA` · `NO_INDUSTRY_DATA` | 422·404 | 분석할 데이터가 전혀 없음 |
 | `EMPTY_QUERY` · `NEED_MORE_AREAS` · `INVALID_INPUT` | 422 | 빈 검색어 / 비교 지역 1개 / 기타 입력 오류 |
 | `FORBIDDEN` · `ADMIN_DISABLED` | 403 | 관리자 키가 틀림 / 서버에 `MIRI_ADMIN_KEY`가 없어 관리자 API가 꺼져 있음 |
+| `AI_DISABLED` · `AI_BUSY` · `AI_UNAVAILABLE` | 503 | 서버에 Claude API 키가 없음 / AI 요청이 몰리거나 Claude가 잠시 바쁨(잠시 후 다시) / AI 설정(키) 문제 |
+| `AI_DAILY_LIMIT` · `AI_RATE_LIMITED` | 429 | 오늘 AI 사용량(서버 전체 또는 이 접속) 다 참 / 1분에 너무 자주 물음 |
+| `AI_REFUSED` · `AI_FAILED` | 502 | Claude가 답하지 않음 / 해설을 만들지 못함(저장하지 않으니 다시 시도하면 새로 만든다) |
 | `ENGINE_NOT_READY` | 503 | 모델·특징 테이블이 비어 있음(`init_data.py` 필요) |
 | `INTERNAL_ERROR` | 500 | 예상 못 한 오류(자세한 내용은 서버 로그에만) |
 

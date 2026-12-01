@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import AiPanel from "../components/AiPanel";
 import { ErrorBox, IconCheck, Loading, Screen, useAsync } from "../components/ui";
 import { analysisCache } from "../lib/cache";
 import { canPersist } from "../lib/storage";
@@ -62,14 +63,31 @@ export default function ActionReport() {
     } catch (e: any) { toast(e.message); } finally { setSaving(false); }
   }
 
+  const toggleSeq = useRef<Record<number, number>>({});              // 항목별 완료 표시 요청 번호(마지막 요청만 반영)
+  const toggleChain = useRef<Record<number, Promise<unknown>>>({});  // 항목별로 앞 요청이 끝난 뒤 다음 요청을 보낸다
   const fromSaved = (loc.state as any)?.from === "/reports";            // 저장 리포트에서 열었으면 뒤로가기도 그쪽으로
   const fromBe = !!(loc.state as any)?.fromBe;                         // 손익분기의 '리포트에 반영'으로 왔으면 뒤로는 손익분기(기록)
-  /** 체크리스트 완료 표시: 서버에 저장(다시 열어도 유지). 실패하면 알리고 서버 값으로 되돌린다 */
+  /** 체크리스트 완료 표시: 서버에 저장(다시 열어도 유지). 실패하면 알리고 그 항목만 서버 값으로 맞춘다
+   *  (리포트 전체를 다시 불러오면 화면이 '불러오는 중'으로 바뀌어 아래 AI 해설·질문 답변이 사라진다).
+   *  같은 항목의 요청은 누른 순서대로 하나씩 보내고(서버에 순서가 뒤바뀌어 닿지 않게), 마지막 요청이 실패했을 때만 서버 값을 다시 읽는다 */
   async function toggle(actionId: number, next: boolean) {
     if (!rep) return;
-    setData((cur) => (cur.id !== rep.id ? cur
-      : { ...cur, checklist: cur.checklist.map((x) => (x.action_id === actionId ? { ...x, done: next } : x)) }));
-    try { await api.setItemDone(rep.id, actionId, next); } catch (e: any) { toast(e.message); reload(); }
+    const rid = rep.id;
+    const my = (toggleSeq.current[actionId] = (toggleSeq.current[actionId] || 0) + 1);
+    const latest = () => toggleSeq.current[actionId] === my;
+    const mark = (done: boolean) => setData((cur) => (cur.id !== rid ? cur
+      : { ...cur, checklist: cur.checklist.map((x) => (x.action_id === actionId ? { ...x, done } : x)) }));
+    mark(next);
+    const req = (toggleChain.current[actionId] || Promise.resolve()).then(() => api.setItemDone(rid, actionId, next));
+    toggleChain.current[actionId] = req.catch(() => undefined);
+    try { await req; } catch (e: any) {
+      toast(e.message);
+      if (!latest()) return;                                         // 뒤에 누른 요청이 결과를 정한다
+      try {
+        const done = (await api.getReport(rid)).checklist.find((x) => x.action_id === actionId)?.done;
+        if (latest() && done != null) mark(done);
+      } catch { if (latest()) mark(!next); }
+    }
   }
   if (loading) return <Screen title="액션 리포트" back={fromSaved ? "/reports" : true}><Loading /></Screen>;
   if (error || !rep) {
@@ -144,6 +162,8 @@ export default function ActionReport() {
             ...Object.entries(rep.breakeven.entered || {}).map(([k, v]) => `${changedText(k, Number(v))}(직접 입력)`)].join(" · ")}
         </p>
       )}
+
+      <AiPanel key={rep.id} reportId={rep.id} />
 
       <h2 className="h2">실행 체크리스트</h2>
       <div className="card">

@@ -213,6 +213,18 @@ input::placeholder { color: #a8afbb; }
 /* 리포트(SB-08·09) */
 .ai-card { border: 2px solid var(--blue); background: #f5f8ff; border-radius: var(--radius); padding: 16px 18px; }
 .ai-card p { margin: 10px 0 0; font-weight: 700; font-size: 16px; line-height: 1.55; }
+/* AI 해설(Claude, 0.3) — 결론은 굵게, 근거·할 일·질문은 보통 글씨 목록. 긴 영문·숫자도 카드 밖으로 넘치지 않게 */
+.ai-card, .ai-qa { overflow-wrap: anywhere; }
+.ai-advice { margin-top: 12px; }
+.ai-advice:focus { outline: none; }
+.ai-advice:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.ai-advice h3 { font-size: 14px; font-weight: 800; margin: 16px 0 6px; }
+.ai-advice ul, .ai-advice ol { margin: 0; padding-left: 20px; }
+.ai-advice li { font-size: 14px; line-height: 1.6; margin: 4px 0; }
+.ai-advice p.ai-note { font-weight: 400; font-size: 12px; margin-top: 14px; line-height: 1.5; }
+.ai-ask { margin-top: 14px; }
+.ai-ask button[aria-disabled="true"] { opacity: 0.55; }
+.ai-qa { margin: 10px 0 0; padding: 14px 16px; }
 .check { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; text-align: left; width: 100%; }
 /* 안 한 항목은 빈 회색 원, 한 항목만 초록 원 + 체크(색만이 아니라 체크 표시 유무로도 구분) */
 .check i { width: 22px; height: 22px; border-radius: 11px; background: var(--bg); border: 1.5px solid var(--text-3); flex: none; display: grid; place-items: center; margin-top: 1px; }

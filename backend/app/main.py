@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import DBAPIError
 from . import __version__, errors
 from .db import Base, SessionLocal, engine, migrate
 from .routers import admin, analyses, areas, meta, reports
@@ -19,7 +20,11 @@ API_PREFIX = "/api/v1"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(engine)
+    try:
+        Base.metadata.create_all(engine)
+    except DBAPIError as e:                 # 여러 워커가 동시에 새 테이블(ai_advices 등)을 만들면 한쪽이 실패할 수 있다
+        log.warning("테이블 생성 재시도: %s", e.__class__.__name__)
+        Base.metadata.create_all(engine)
     for col in migrate(engine):
         log.warning("DB 구조 갱신(이전 버전 DB 호환): %s", col)
     try:

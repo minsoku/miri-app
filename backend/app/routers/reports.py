@@ -1,10 +1,11 @@
 from __future__ import annotations
-from fastapi import APIRouter, Depends, Path, Query, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import optional_device, require_device
-from ..schemas import MAX_ID, ActionDoneIn, ActionDoneOut, MemoIn, ReportOut, SaveIn, SavedListOut
-from ..services import report_svc
+from ..schemas import (MAX_ID, ActionDoneIn, ActionDoneOut, AiAdviceOut, AiAnswerOut, AiAskIn, MemoIn, ReportOut, SaveIn,
+                       SavedListOut)
+from ..services import ai_svc, report_svc
 from ..services.engine import get_state
 
 router = APIRouter(tags=["리포트 (SB-08·09)"])
@@ -20,6 +21,21 @@ def get_report(report_id: str, db: Session = Depends(get_db), device: str | None
 def set_item_done(body: ActionDoneIn, report_id: str = Path(min_length=1, max_length=36),
                   action_id: int = Path(ge=1, le=MAX_ID), db: Session = Depends(get_db)):
     return report_svc.set_item_done(db, report_id, action_id, body.done)
+
+
+@router.post("/reports/{report_id}/ai/advice", response_model=AiAdviceOut, summary="AI 해설 (Claude) — 리포트마다 한 번 만들어 재사용")
+def ai_advice(request: Request, report_id: str = Path(min_length=1, max_length=36), db: Session = Depends(get_db)):
+    ai_svc.require_enabled()
+    rep, req = report_svc.get_report(db, report_id)
+    return ai_svc.advice(db, get_state(db), rep, req, ai_svc.client_key(request))
+
+
+@router.post("/reports/{report_id}/ai/ask", response_model=AiAnswerOut, summary="AI에게 질문 (Claude) — 이 리포트 범위에서 답변")
+def ai_ask(body: AiAskIn, request: Request, report_id: str = Path(min_length=1, max_length=36), db: Session = Depends(get_db)):
+    ai_svc.require_enabled()
+    rep, req = report_svc.get_report(db, report_id)
+    return ai_svc.ask(db, get_state(db), rep, req, body.question, ai_svc.client_key(request),
+                      [h.model_dump() for h in body.history])
 
 
 # 저장 리포트: 로그인 대신 이 브라우저의 저장 키(X-Device-Key)로 구분한다 — 다른 브라우저·기기의 목록은 보이지 않는다

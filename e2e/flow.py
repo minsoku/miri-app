@@ -92,6 +92,18 @@ with sync_playwright() as p:
     expect(page.get_by_role("heading", name="액션 리포트")).to_be_visible()
     page.get_by_text("한줄 결론", exact=True).wait_for()
     shot(page, "sb08_report")
+    # AI 해설(Claude, 0.3): 서버에 키가 있을 때만 버튼이 보인다(키 없는 서버·서버 없는 데모는 건너뜀)
+    if page.get_by_role("button", name="AI 해설 보기").count():
+        page.get_by_role("button", name="AI 해설 보기").click()
+        page.get_by_text("이렇게 본 이유").wait_for(timeout=150_000)
+        expect(page.locator(".ai-advice")).to_be_focused()
+        shot(page, "sb08_ai")
+        for q in ("임대료를 얼마나 낮추면 손익분기를 넘을까요?", "그럼 인건비는요?"):     # 둘째는 이어지는 질문(앞의 문답을 함께 보냄)
+            page.get_by_label("AI에게 이 리포트에 대해 물어보기").fill(q)
+            page.get_by_role("button", name="질문", exact=True).click()
+            page.get_by_text(f"Q. {q}").wait_for(timeout=150_000)
+        page.get_by_text("이어서 물으면 앞의 문답").wait_for()
+        shot(page, "sb08_ai_qa")
     # 리포트의 손익분기 카드 → 반영했던 계산(수정값)이 그대로 열려야
     page.get_by_role("button", name=re.compile("(손익분기|필요) 월매출")).click()
     page.get_by_text("목표 월수입까지 벌려면 매달 필요한 매출").wait_for()

@@ -31,6 +31,14 @@ def _env(name: str, default: str) -> str:
     return v if v not in (None, "") else default
 
 
+def _int_env(name: str, default: str) -> int:
+    v = _env(name, default)
+    try:
+        return int(v)
+    except ValueError:
+        raise RuntimeError(f"{name}는 정수여야 해요(지금 값: {v!r})") from None
+
+
 def _path(v: str) -> Path:
     p = Path(v)
     return p if p.is_absolute() else (BACKEND_DIR / p).resolve()
@@ -54,6 +62,17 @@ class Settings:
         "MIRI_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(","))
     kakao_rest_key: str = field(default_factory=lambda: _env("KAKAO_REST_API_KEY", ""))
     frontend_dist: Path = field(default_factory=lambda: _path(_env("MIRI_FRONTEND_DIST", str(ROOT_DIR / "frontend" / "dist"))))
+    # AI 해설(Claude). 키를 넣으면 켜지고, 비워 두면 AI 기능만 꺼진다(나머지 분석은 그대로).
+    # MIRI_ANTHROPIC_API_KEY가 우선 — 같은 환경에서 도는 다른 Anthropic 도구가 ANTHROPIC_API_KEY를 함께 집어 쓰지 않게
+    anthropic_api_key: str = field(default_factory=lambda: _env("MIRI_ANTHROPIC_API_KEY", "") or _env("ANTHROPIC_API_KEY", ""))
+    ai_model: str = field(default_factory=lambda: _env("MIRI_AI_MODEL", "claude-opus-5-5"))
+    # 로그인이 없어 누구나 부를 수 있으므로 비용 상한: 서버 하루 호출 수 · 같은 접속자의 하루·1분 호출 수 · 동시에 기다리는 호출 수
+    ai_daily_limit: int = field(default_factory=lambda: _int_env("MIRI_AI_DAILY_LIMIT", "300"))
+    ai_per_client_daily: int = field(default_factory=lambda: _int_env("MIRI_AI_PER_CLIENT_DAILY", "30"))
+    ai_per_minute: int = field(default_factory=lambda: _int_env("MIRI_AI_PER_MINUTE", "5"))
+    ai_concurrency: int = field(default_factory=lambda: _int_env("MIRI_AI_CONCURRENCY", "4"))
+    # 앞단 프록시 수(Render는 1). 0이면 X-Forwarded-For를 믿지 않고 직접 연결한 주소로 접속자를 구분한다
+    trusted_proxies: int = field(default_factory=lambda: _int_env("MIRI_TRUSTED_PROXIES", "0"))
 
     def __post_init__(self):
         k = self.admin_key
@@ -61,6 +80,15 @@ class Settings:
         if k and (len(k) < 32 or not all("!" <= ch <= "~" for ch in k) or "change-me" in k.lower()):
             raise RuntimeError("MIRI_ADMIN_KEY는 공백 없는 영문·숫자·기호 32자 이상이어야 해요(예시값 불가). "
                                "python -c \"import secrets;print(secrets.token_urlsafe(48))\" 로 만든 값을 넣으세요")
+        for name in ("ai_daily_limit", "ai_per_client_daily", "ai_per_minute", "ai_concurrency"):
+            if getattr(self, name) < 1:
+                raise RuntimeError(f"MIRI_{name.upper()}는 1 이상이어야 해요")
+        if self.trusted_proxies < 0:
+            raise RuntimeError("MIRI_TRUSTED_PROXIES는 0 이상이어야 해요")
+
+    @property
+    def ai_enabled(self) -> bool:
+        return bool(self.anthropic_api_key)
 
 
 settings = Settings()
